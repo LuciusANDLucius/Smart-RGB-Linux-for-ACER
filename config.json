@@ -1,0 +1,9 @@
+{
+  "fps": 40,
+  "brightness": 100,
+  "switch_key_next": [70, 67, 148, 149, 202, 203],
+  "switch_key_prev": [119, 66],
+  "energy_gain": 0.40,
+  "energy_gain_move": 0.015,
+  "energy_decay": 0.03
+}

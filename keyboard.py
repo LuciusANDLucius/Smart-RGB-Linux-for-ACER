@@ -19,42 +19,38 @@ def setup():
 
 
 def prep():
-    global \
-        mode_choice, \
-        zone_list, \
-        speed_choice, \
-        bright_choice, \
-        direction_choice, \
-        color_choice, \
-        final_command
-    command = "./facer_rgb.py "
-    if mode_choice:
-        command += f"-m {mode_choice[0]} "
-    if speed_choice:
-        command += f"-s {speed_choice[0]} "
-    if bright_choice:
-        command += f"-b {bright_choice[0]} "
-    if direction_choice:
-        command += f"-d {direction_choice[0]} "
-    if color_choice:
-        command += f"-cR {color_choice[0]} -cG {color_choice[1]} -cB {color_choice[2]} "
-    if zone_list:
-        zone = list(map(lambda x: f"-z {x} ", zone_list))
-        for i in zone:
-            final_command.append(command + i)
-        pass
+    global mode_choice, speed_choice, bright_choice, direction_choice, color_choice, final_command, zone_list
+    
+    # Nếu là chế độ Static và có thiết lập màu riêng cho từng vùng
+    if mode_choice and mode_choice[0] == 0 and isinstance(color_choice, dict):
+        for zone_id, rgb in color_choice.items():
+            cmd = f"./facer_rgb.py -m 0 -z {zone_id} -cR {rgb[0]} -cG {rgb[1]} -cB {rgb[2]} "
+            final_command.append(cmd)
     else:
-        final_command.append(command)
+        # Giữ nguyên logic gốc cho các hiệu ứng động toàn bàn phím
+        command = "./facer_rgb.py "
+        if mode_choice:
+            command += f"-m {mode_choice[0]} "
+        if speed_choice:
+            command += f"-s {speed_choice[0]} "
+        if bright_choice:
+            command += f"-b {bright_choice[0]} "
+        if direction_choice:
+            command += f"-d {direction_choice[0]} "
+        if color_choice and isinstance(color_choice, list):
+            command += f"-cR {color_choice[0]} -cG {color_choice[1]} -cB {color_choice[2]} "
+        
+        if zone_list:
+            for z in zone_list:
+                final_command.append(command + f"-z {z} ")
+        else:
+            final_command.append(command)
 
 
 def speed():
     global speed_choice, choice
     try:
-        choice = int(
-            input(
-                "Enter the Value of Speed [0-9] \n0 -> Static\n1 -> Slowest\n9 -> Fastest\nJust Press Enter to use the Default Value:"
-            )
-        )
+        choice = int(input("Enter the Value of Speed [0-9] \n0 -> Static\n1 -> Slowest\n9 -> Fastest\nJust Press Enter to use the Default Value: "))
     except ValueError:
         os.system("clear")
         return None
@@ -71,11 +67,7 @@ def speed():
 def bright():
     global choice, bright_choice
     try:
-        choice = int(
-            input(
-                "Enter the Value of Brightness [0-100]\n0 -> Switched Off\n100 -> Brightest\nJust Press Enter to use the Default Value:"
-            )
-        )
+        choice = int(input("Enter the Value of Brightness [0-100]\n0 -> Switched Off\n100 -> Brightest\nJust Press Enter to use the Default Value: "))
     except ValueError:
         os.system("clear")
         return None
@@ -92,14 +84,7 @@ def bright():
 def direction():
     global direction_choice, choice
     try:
-        choice = int(
-            input(
-                "Enter the Direction of Animation [1/2]"
-                "\n1 -> Right to Left"
-                "\n2 -> Left to Right"
-                "\nJust Press Enter to use the Default Value:"
-            )
-        )
+        choice = int(input("Enter the Direction of Animation [1/2]\n1 -> Right to Left\n2 -> Left to Right\nJust Press Enter to use the Default Value: "))
     except ValueError:
         os.system("clear")
         return None
@@ -113,73 +98,44 @@ def direction():
         os.system("clear")
 
 
-def zone():
-    global zone_list
-    zones = input(
-        "Enter the Zone ID(s) you want to select (1-4) seperated by space"
-        "\nIf you want to select all the zones just press Enter:"
-    )
-    if len(zones) == 0:
-        os.system("clear")
-        zone_list = [1, 2, 3, 4]
-        return None
-    z_list = list(map(lambda x: int(x), zones.split()))
-    if len(z_list) < 5 and set(z_list).issubset({1, 2, 3, 4}):
-        zone_list = list(map(lambda x: int(x), zones.split()))
-        os.system("clear")
-    else:
-        print("Invalid Selection, Choose Again")
-        sleep(1.5)
-        os.system("clear")
-        zone()
-
-
-def color():
-    global color_choice
-    raw = input(
-        "Enter a Valid RGB code with all the channels seperated by space"
-        "\nExample: 255 255 255"
-        "\nJust Press Enter to use the Default Color (White):"
-    )
+def get_rgb_input(prompt_msg):
+    raw = input(prompt_msg)
     if len(raw) == 0:
-        color_choice = [255, 255, 255]
-        os.system("clear")
-        return None
-    inter = raw.split(" ")
-    values = []
+        return [255, 255, 255]
     try:
-        for i in inter:
-            if i == "":
-                continue
-            elif i != "" and (int(i) < 0 or int(i) > 255):
-                print("RGB values should be between 0 - 255")
-                sleep(1.5)
-                os.system("clear")
-                color()
-            else:
-                values.append(int(i))
+        parts = [int(i) for i in raw.split() if i != ""]
+        if len(parts) != 3 or any(p < 0 or p > 255 for p in parts):
+            print("RGB values must be 3 numbers between 0 - 255! Try again.")
+            sleep(1.5)
+            return get_rgb_input(prompt_msg)
+        return parts
     except ValueError:
         print("Invalid Values. Try Again!")
         sleep(1.5)
-        os.system("clear")
-        color()
-    if len(values) != 3:
-        print("There are 3 channels")
-        sleep(1.5)
-        os.system("clear")
-        color()
-    color_choice = values
+        return get_rgb_input(prompt_msg)
+
+
+def custom_static_setup():
+    global color_choice
+    color_choice = {}
+    print("--- CUSTOM COLOR PER ZONE ---")
+    print("Keyboard has 4 zones from Left (1) to Right (4).")
+    
+    for z in range(1, 5):
+        print(f"\n>>> Configuring ZONE {z}:")
+        rgb = get_rgb_input(f"Enter RGB code for Zone {z} (e.g., 255 0 255 for Pink) or Enter for White: ")
+        color_choice[z] = rgb
     os.system("clear")
 
 
 def rerun():
-    # This is different from the refresh.sh and should not be considered redundant
-    # If we are using the Zones Function, then the current script will run multiple commands to match
-    # all the zones the user has specifies but in this case the refresh will only run the last command.
     global final_command
     with open(".keyboard_cache", "r") as file:
         data = file.read()
-    final_command.append(data.split(","))
+    if data:
+        for cmd in data.split(","):
+            if cmd.strip():
+                os.system(cmd)
     exit()
 
 
@@ -192,9 +148,9 @@ def run():
 
 
 def mode():
-    global mode_choice, choice
+    global mode_choice, choice, color_choice
     print("Choose the RGB Mode")
-    print("1. Static")
+    print("1. Static (Custom Per Zone!)")
     print("2. Breathing")
     print("3. Neon")
     print("4. Wave")
@@ -204,46 +160,41 @@ def mode():
     print("0. Exit")
     try:
         choice = int(input("Enter your choice: "))
+        os.system("clear")
         if choice == 1:
-            os.system("clear")
             mode_choice.append(0)
-            zone()
-            color()
+            custom_static_setup()
         elif choice == 2:
-            os.system("clear")
             mode_choice.append(1)
             speed()
             bright()
-            color()
-        elif choice == 3:
+            color_choice = get_rgb_input("Enter RGB code (e.g., 255 255 255) or Enter for White: ")
             os.system("clear")
+        elif choice == 3:
             mode_choice.append(2)
             speed()
             bright()
         elif choice == 4:
-            os.system("clear")
             mode_choice.append(3)
             speed()
             bright()
             direction()
         elif choice == 5:
-            os.system("clear")
             mode_choice.append(4)
             speed()
             bright()
-            color()
+            color_choice = get_rgb_input("Enter RGB code (e.g., 255 255 255) or Enter for White: ")
+            os.system("clear")
             direction()
         elif choice == 6:
-            os.system("clear")
             mode_choice.append(5)
             speed()
             bright()
-            color()
-        elif choice == 7:
+            color_choice = get_rgb_input("Enter RGB code (e.g., 255 255 255) or Enter for White: ")
             os.system("clear")
+        elif choice == 7:
             rerun()
         elif choice == 0:
-            os.system("clear")
             exit()
         else:
             print("Invalid Choice")
