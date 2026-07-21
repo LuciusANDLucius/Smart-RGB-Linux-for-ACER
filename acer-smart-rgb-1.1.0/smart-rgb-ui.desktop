@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Predator Smart RGB
+Comment=Control RGB keyboard LED effects for Acer Predator / Nitro laptops
+Exec=/usr/bin/smart-rgb-ui
+Icon=preferences-desktop-keyboard
+Terminal=false
+Type=Application
+Categories=Utility;Settings;HardwareSettings;
+Keywords=acer;predator;rgb;keyboard;led;nitro;
